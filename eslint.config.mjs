@@ -7,5 +7,6 @@ export default tseslint.config(
 	{
 		files: ["src/**/*.ts"],
 		languageOptions: { parser: tseslint.parser, parserOptions: { project: "./tsconfig.json" } },
+		rules: { "obsidianmd/no-unsupported-api": ["error", { minAppVersion: "1.5.7" }] },
 	},
 );

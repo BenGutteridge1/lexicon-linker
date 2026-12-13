@@ -1,4 +1,4 @@
-import { AbstractInputSuggest, App, PluginSettingTab, Setting, TFolder, prepareFuzzySearch } from "obsidian";
+import { AbstractInputSuggest, App, PluginSettingTab, Setting, TFolder, prepareFuzzySearch, requireApiVersion } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem } from "obsidian";
 import type LexiconLinkerPlugin from "./main";
 
@@ -98,7 +98,7 @@ export class LexiconLinkerSettingTab extends PluginSettingTab {
 
 	private refresh(): void {
 		// Obsidian 1.13+ re-renders from the definitions; older versions use display().
-		if (typeof this.update === "function") this.update();
+		if (requireApiVersion("1.13.0")) this.update();
 		else this.display();
 	}
 

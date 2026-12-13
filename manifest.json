@@ -1,7 +1,7 @@
 {
   "id": "lexicon-linker",
   "name": "Lexicon Linker",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "minAppVersion": "1.5.7",
   "description": "Convert romaji to kana and romaja to Hangul with a hotkey, and get suggested links to words from your vocabulary folder as you write.",
   "author": "Ben Gutteridge",
