@@ -91,7 +91,7 @@ function tokenize(text: string): Token[] {
 	const tokens: Token[] = [];
 	let last = 0;
 	for (const m of text.matchAll(WORD_RE)) {
-		const i = m.index!;
+		const i = m.index;
 		if (i > last) tokens.push({ kind: "other", text: text.slice(last, i) });
 		tokens.push({ kind: "word", text: m[0] });
 		last = i + m[0].length;
@@ -169,7 +169,7 @@ export function wordToKana(word: string, katakanaMode: boolean): string | null {
 		if (c === "t" && next === "c" && w[i + 2] === "h") { out += "っ"; i++; continue; }
 		let matched = false;
 		for (let len = 4; len >= 1; len--) {
-			const chunk = w.substr(i, len);
+			const chunk = w.substring(i, i + len);
 			if (chunk.length < len) continue;
 			const kana = (katakanaMode && KATAKANA_OVERRIDES[chunk]) || SYLLABLES[chunk];
 			if (kana) {

@@ -47,6 +47,7 @@ export class HighlightPlugin {
 
 	private build() {
 		const { view, host } = this;
+		view.dom.setCssProps({ "--lexicon-linker-color": host.settings.highlightColor });
 		const path = view.state.field(editorInfoField, false)?.file?.path;
 		if (!host.settings.highlight || !path || host.isExcludedPath(path) || host.index.terms.size === 0) {
 			this.decorations = Decoration.none;

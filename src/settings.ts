@@ -72,10 +72,9 @@ export class LexiconLinkerSettingTab extends PluginSettingTab {
 			.setDesc("Notes in this folder (and its subfolders) are your words. The note title is the word in dictionary form.")
 			.addSearch((search) => {
 				search.setPlaceholder("Lexicon").setValue(s.vocabFolder);
-				const save = async (v: string) => {
+				const save = (v: string) => {
 					s.vocabFolder = v.trim().replace(/\/+$/, "");
-					await this.plugin.saveSettings();
-					this.plugin.rebuildIndex();
+					void this.plugin.saveSettings().then(() => this.plugin.rebuildIndex());
 				};
 				new FolderSuggest(this.app, search.inputEl, save);
 				search.onChange(save);

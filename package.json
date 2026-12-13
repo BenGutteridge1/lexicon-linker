@@ -1,6 +1,6 @@
 {
   "name": "lexicon-linker",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Romaji to kana, romaja to Hangul, and auto-linking of words from your vocabulary folder.",
   "main": "main.js",
   "scripts": {
@@ -8,17 +8,25 @@
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
     "test": "node tests/run.mjs"
   },
-  "keywords": ["obsidian", "japanese", "korean", "romaji", "vocabulary"],
+  "keywords": [
+    "obsidian",
+    "japanese",
+    "korean",
+    "romaji",
+    "vocabulary"
+  ],
   "license": "MIT",
   "devDependencies": {
     "@codemirror/language": "^6.10.0",
     "@codemirror/state": "^6.4.0",
     "@codemirror/view": "^6.26.0",
     "@types/node": "^22.0.0",
-    "builtin-modules": "^4.0.0",
     "esbuild": "^0.24.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "obsidian": "latest",
     "tslib": "^2.6.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.75.0"
   }
 }

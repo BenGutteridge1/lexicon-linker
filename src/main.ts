@@ -22,7 +22,6 @@ export default class LexiconLinkerPlugin extends Plugin {
 
 	async onload() {
 		await this.loadSettings();
-		this.applyColor();
 		this.index = new VocabIndex(this.app, () => this.settings.vocabFolder);
 		this.index.onChange(() => this.refreshEditors());
 
@@ -111,6 +110,8 @@ export default class LexiconLinkerPlugin extends Plugin {
 			}
 		}));
 
+		this.registerEvent(this.app.workspace.on("active-leaf-change", () => LinkPopover.closeAll()));
+		this.registerEvent(this.app.workspace.on("file-open", () => LinkPopover.closeAll()));
 		this.registerEvent(this.app.metadataCache.on("changed", (file) => void this.index.update(file)));
 		this.registerEvent(this.app.vault.on("delete", (file) => this.index.remove(file.path)));
 		this.registerEvent(this.app.vault.on("rename", (file, oldPath) => {
@@ -130,11 +131,11 @@ export default class LexiconLinkerPlugin extends Plugin {
 	onunload() {
 		LinkPopover.closeAll();
 		this.index?.destroy();
-		document.body.style.removeProperty("--lexicon-linker-color");
 	}
 
 	async loadSettings() {
-		this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
+		const saved = (await this.loadData()) as Partial<LexiconLinkerSettings> | null;
+		this.settings = Object.assign({}, DEFAULT_SETTINGS, saved);
 		this.settings.dismissed ??= {};
 	}
 
@@ -143,7 +144,7 @@ export default class LexiconLinkerPlugin extends Plugin {
 	}
 
 	applyColor() {
-		document.body.style.setProperty("--lexicon-linker-color", this.settings.highlightColor);
+		this.refreshEditors();
 	}
 
 	rebuildIndex() {
@@ -191,7 +192,7 @@ export default class LexiconLinkerPlugin extends Plugin {
 		return new LinkPopover(this.app, view, m, file.path, {
 			link: (term) => this.createLink(view, m, term, file),
 			dismiss: () => this.dismiss(view, m),
-		});
+		}, this.settings.highlightColor);
 	}
 
 	private createLink(view: EditorView, m: Match, term: Term, source: TFile) {

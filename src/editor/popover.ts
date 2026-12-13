@@ -15,11 +15,12 @@ export class LinkPopover {
 	private cleanup: (() => void)[] = [];
 	private static current: LinkPopover | null = null;
 
-	constructor(private app: App, private view: EditorView, private match: Match, private sourcePath: string, private actions: PopoverActions) {
+	constructor(private app: App, private view: EditorView, private match: Match, private sourcePath: string, private actions: PopoverActions, color: string) {
 		LinkPopover.current?.close();
 		LinkPopover.current = this;
-		this.el = document.body.createDiv({ cls: "lexicon-linker-popover" });
+		this.el = activeDocument.body.createDiv({ cls: "lexicon-linker-popover" });
 		this.el.setAttr("role", "dialog");
+		this.el.setCssProps({ "--lexicon-linker-color": color });
 		this.render();
 		this.position();
 		this.listen();
@@ -106,19 +107,19 @@ export class LinkPopover {
 				e.preventDefault();
 				this.close();
 				this.view.focus();
-			} else if (e.key === "Enter" && this.el.contains(document.activeElement)) {
+			} else if (e.key === "Enter" && this.el.contains(activeDocument.activeElement)) {
 				// buttons handle Enter themselves
 			}
 		};
 		const onScroll = () => this.close();
-		window.setTimeout(() => document.addEventListener("mousedown", onDown, true), 0);
-		document.addEventListener("keydown", onKey, true);
+		window.setTimeout(() => activeDocument.addEventListener("mousedown", onDown, true), 0);
+		activeDocument.addEventListener("keydown", onKey, true);
 		this.view.scrollDOM.addEventListener("scroll", onScroll);
 		const onDocChange = () => this.close();
 		this.view.dom.addEventListener("input", onDocChange);
 		this.cleanup.push(
-			() => document.removeEventListener("mousedown", onDown, true),
-			() => document.removeEventListener("keydown", onKey, true),
+			() => activeDocument.removeEventListener("mousedown", onDown, true),
+			() => activeDocument.removeEventListener("keydown", onKey, true),
 			() => this.view.scrollDOM.removeEventListener("scroll", onScroll),
 			() => this.view.dom.removeEventListener("input", onDocChange),
 		);

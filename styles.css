@@ -1,9 +1,5 @@
 /* Lexicon Linker */
 
-body {
-	--lexicon-linker-color: #D7A322;
-}
-
 /*
  * Dotted marker for words found in the vocabulary folder.
  * Drawn as a row of round dots a few pixels BELOW the text, under where
@@ -11,7 +7,7 @@ body {
  * box-decoration-break keeps the dots on every line when a word wraps.
  */
 .lexicon-linker-word {
-	background-image: radial-gradient(circle at center, var(--lexicon-linker-color) 0 1.3px, transparent 1.7px);
+	background-image: radial-gradient(circle at center, var(--lexicon-linker-color, #D7A322) 0 1.3px, transparent 1.7px);
 	background-size: 7px 4px;
 	background-repeat: repeat-x;
 	background-position: 1px 100%;
@@ -64,7 +60,7 @@ body {
 .lexicon-linker-icon,
 .lexicon-linker-sep {
 	display: flex;
-	color: var(--lexicon-linker-color);
+	color: var(--lexicon-linker-color, #D7A322);
 	--icon-size: 14px;
 }
 
@@ -91,7 +87,7 @@ body {
 }
 
 .lexicon-linker-btn.mod-link {
-	color: var(--lexicon-linker-color);
+	color: var(--lexicon-linker-color, #D7A322);
 }
 
 .lexicon-linker-btn-spacer {
