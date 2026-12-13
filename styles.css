@@ -1,0 +1,99 @@
+/* Lexicon Linker */
+
+body {
+	--lexicon-linker-color: #D7A322;
+}
+
+/*
+ * Dotted marker for words found in the vocabulary folder.
+ * Drawn as a row of round dots a few pixels BELOW the text, under where
+ * underlines and strikethroughs sit, so other decorations can't cover it.
+ * box-decoration-break keeps the dots on every line when a word wraps.
+ */
+.lexicon-linker-word {
+	background-image: radial-gradient(circle at center, var(--lexicon-linker-color) 0 1.3px, transparent 1.7px);
+	background-size: 7px 4px;
+	background-repeat: repeat-x;
+	background-position: 1px 100%;
+	padding-bottom: 4px;
+	-webkit-box-decoration-break: clone;
+	box-decoration-break: clone;
+	cursor: pointer;
+}
+
+.lexicon-linker-popover {
+	position: fixed;
+	top: var(--lexicon-linker-top, 0);
+	left: var(--lexicon-linker-left, 0);
+	z-index: var(--layer-popover);
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-width: min(360px, calc(100vw - 12px));
+	padding: 3px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: var(--radius-m);
+	box-shadow: var(--shadow-s);
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.lexicon-linker-row {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.lexicon-linker-target {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+	flex: 1 1 auto;
+	padding: 2px 6px 2px 4px;
+	border-radius: var(--radius-s);
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.lexicon-linker-target:hover {
+	background: var(--background-modifier-hover);
+}
+
+.lexicon-linker-icon,
+.lexicon-linker-sep {
+	display: flex;
+	color: var(--lexicon-linker-color);
+	--icon-size: 14px;
+}
+
+.lexicon-linker-sep {
+	color: var(--text-faint);
+	--icon-size: 12px;
+}
+
+.lexicon-linker-title {
+	font-weight: var(--font-semibold);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.lexicon-linker-sub {
+	color: var(--text-muted);
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.lexicon-linker-btn.clickable-icon {
+	padding: 4px;
+	--icon-size: 16px;
+}
+
+.lexicon-linker-btn.mod-link {
+	color: var(--lexicon-linker-color);
+}
+
+.lexicon-linker-btn-spacer {
+	width: 24px;
+}
