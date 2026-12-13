@@ -1,4 +1,5 @@
 import { AbstractInputSuggest, App, PluginSettingTab, Setting, TFolder, prepareFuzzySearch } from "obsidian";
+import type { SettingDefinition, SettingDefinitionItem } from "obsidian";
 import type LexiconLinkerPlugin from "./main";
 
 export type LinkStyle = "markdown" | "wikilink" | "vault";
@@ -57,146 +58,175 @@ class FolderSuggest extends AbstractInputSuggest<TFolder> {
 	}
 }
 
+type TextKey = "learnedKatakana" | "learnedHiragana";
+const LIST_KEYS: TextKey[] = ["learnedKatakana", "learnedHiragana"];
+
 export class LexiconLinkerSettingTab extends PluginSettingTab {
 	constructor(app: App, private plugin: LexiconLinkerPlugin) {
 		super(app, plugin);
 	}
 
+	/** Values shown in the controls. Word lists are edited as one word per line. */
+	getControlValue(key: string): unknown {
+		const s = this.plugin.settings as unknown as Record<string, unknown>;
+		if ((LIST_KEYS as string[]).includes(key)) return (s[key] as string[]).join("\n");
+		return s[key];
+	}
+
+	async setControlValue(key: string, value: unknown): Promise<void> {
+		const s = this.plugin.settings as unknown as Record<string, unknown>;
+		if ((LIST_KEYS as string[]).includes(key)) s[key] = String(value).split(/\s+/).filter(Boolean);
+		else if (key === "vocabFolder") s[key] = String(value).trim().replace(/\/+$/, "");
+		else s[key] = value;
+		await this.plugin.saveSettings();
+		if (key === "vocabFolder") this.plugin.rebuildIndex();
+		else if (key === "highlight" || key === "skipSingleKana" || key === "excludedFolders") this.plugin.refreshEditors();
+		else if (key === "highlightColor") this.plugin.applyColor();
+	}
+
+	private resetColor(): void {
+		void this.setControlValue("highlightColor", DEFAULT_SETTINGS.highlightColor).then(() => this.refresh());
+	}
+
+	private restoreDismissed(): void {
+		this.plugin.settings.dismissed = {};
+		void this.plugin.saveSettings().then(() => {
+			this.plugin.refreshEditors();
+			this.refresh();
+		});
+	}
+
+	private refresh(): void {
+		// Obsidian 1.13+ re-renders from the definitions; older versions use display().
+		if (typeof this.update === "function") this.update();
+		else this.display();
+	}
+
+	private general(): SettingDefinition[] {
+		const dismissedCount = Object.values(this.plugin.settings.dismissed).reduce((n, l) => n + l.length, 0);
+		const dismissedNotes = Object.keys(this.plugin.settings.dismissed).length;
+		return [
+			{
+				name: "Vocabulary folder",
+				desc: "Notes in this folder (and its subfolders) are your words. The note title is the word in dictionary form.",
+				control: { type: "folder", key: "vocabFolder", placeholder: "Lexicon" },
+			},
+			{
+				name: "Highlight words as you write",
+				desc: "Mark words from your vocabulary folder with a dotted underline. Click one to link it.",
+				control: { type: "toggle", key: "highlight" },
+			},
+			{ name: "Highlight colour", control: { type: "color", key: "highlightColor" } },
+			{
+				name: "Reset highlight colour",
+				action: () => this.resetColor(),
+				searchable: false,
+			},
+			{
+				name: "Link format",
+				control: {
+					type: "dropdown",
+					key: "linkStyle",
+					options: {
+						markdown: "Markdown: [text](path)",
+						wikilink: "Wikilink: [[path|text]]",
+						vault: "Same as Obsidian's link setting",
+					},
+				},
+			},
+			{
+				name: "Ignore one-letter kana words",
+				desc: "Don't highlight words that are a single kana (like particles). One-kanji words are still found.",
+				control: { type: "toggle", key: "skipSingleKana" },
+			},
+			{
+				name: "Folders without highlights",
+				desc: "One folder per line. Notes here are never highlighted (the vocabulary folder never is).",
+				control: { type: "textarea", key: "excludedFolders" },
+			},
+			{
+				name: "Dismissed suggestions",
+				desc: `${dismissedCount} dismissed in ${dismissedNotes} notes. Select to restore all.`,
+				action: () => this.restoreDismissed(),
+				searchable: false,
+			},
+		];
+	}
+
+	private japanese(): SettingDefinition[] {
+		return [
+			{
+				name: "Japanese punctuation",
+				desc: "Turn . , ? ! after converted words into 。、？！",
+				control: { type: "toggle", key: "jaPunctuation" },
+			},
+			{ name: "Remove spaces between words", control: { type: "toggle", key: "jaRemoveSpaces" } },
+			{
+				name: "Long vowels in katakana as ー",
+				desc: "koohii → コーヒー instead of コオヒイ.",
+				control: { type: "toggle", key: "jaLongVowelMark" },
+			},
+			{
+				name: "Learn katakana words",
+				desc: "When you convert a word with the katakana (or hiragana) command, remember it for automatic conversion.",
+				control: { type: "toggle", key: "jaLearn" },
+			},
+			{
+				name: "Katakana words",
+				desc: "Words automatic conversion writes in katakana, one per line, in katakana. Built-in loanwords and katakana titles in your vocabulary folder are included already.",
+				control: { type: "textarea", key: "learnedKatakana", rows: 5 },
+			},
+			{
+				name: "Always hiragana",
+				desc: "Words automatic conversion keeps in hiragana even if they look like loanwords. One per line, in katakana.",
+				control: { type: "textarea", key: "learnedHiragana", rows: 3 },
+			},
+		];
+	}
+
+	getSettingDefinitions(): SettingDefinitionItem[] {
+		return [...this.general(), { type: "group", heading: "Japanese", items: this.japanese() }];
+	}
+
+	/** Fallback for Obsidian versions before 1.13, built from the same definitions. */
 	display(): void {
 		const { containerEl } = this;
-		const s = this.plugin.settings;
 		containerEl.empty();
-
-		new Setting(containerEl)
-			.setName("Vocabulary folder")
-			.setDesc("Notes in this folder (and its subfolders) are your words. The note title is the word in dictionary form.")
-			.addSearch((search) => {
-				search.setPlaceholder("Lexicon").setValue(s.vocabFolder);
-				const save = (v: string) => {
-					s.vocabFolder = v.trim().replace(/\/+$/, "");
-					void this.plugin.saveSettings().then(() => this.plugin.rebuildIndex());
-				};
-				new FolderSuggest(this.app, search.inputEl, save);
-				search.onChange(save);
-			});
-
-		new Setting(containerEl)
-			.setName("Highlight words as you write")
-			.setDesc("Mark words from your vocabulary folder with a dotted underline. Click one to link it.")
-			.addToggle((t) => t.setValue(s.highlight).onChange(async (v) => {
-				s.highlight = v;
-				await this.plugin.saveSettings();
-				this.plugin.refreshEditors();
-			}));
-
-		new Setting(containerEl)
-			.setName("Highlight colour")
-			.addColorPicker((c) => c.setValue(s.highlightColor).onChange(async (v) => {
-				s.highlightColor = v;
-				await this.plugin.saveSettings();
-				this.plugin.applyColor();
-			}))
-			.addExtraButton((b) => b.setIcon("rotate-ccw").setTooltip("Reset").onClick(async () => {
-				s.highlightColor = DEFAULT_SETTINGS.highlightColor;
-				await this.plugin.saveSettings();
-				this.plugin.applyColor();
-				this.display();
-			}));
-
-		new Setting(containerEl)
-			.setName("Link format")
-			.addDropdown((d) => d
-				.addOption("markdown", "Markdown: [text](path)")
-				.addOption("wikilink", "Wikilink: [[path|text]]")
-				.addOption("vault", "Same as Obsidian's link setting")
-				.setValue(s.linkStyle)
-				.onChange(async (v) => {
-					s.linkStyle = v as LinkStyle;
-					await this.plugin.saveSettings();
-				}));
-
-		new Setting(containerEl)
-			.setName("Ignore one-letter kana words")
-			.setDesc("Don't highlight words that are a single kana (like particles). One-kanji words are still found.")
-			.addToggle((t) => t.setValue(s.skipSingleKana).onChange(async (v) => {
-				s.skipSingleKana = v;
-				await this.plugin.saveSettings();
-				this.plugin.refreshEditors();
-			}));
-
-		new Setting(containerEl)
-			.setName("Folders without highlights")
-			.setDesc("One folder per line. Notes here are never highlighted (the vocabulary folder never is).")
-			.addTextArea((t) => t.setValue(s.excludedFolders).onChange(async (v) => {
-				s.excludedFolders = v;
-				await this.plugin.saveSettings();
-				this.plugin.refreshEditors();
-			}));
-
-		const dismissedCount = Object.values(s.dismissed).reduce((n, l) => n + l.length, 0);
-		new Setting(containerEl)
-			.setName("Dismissed suggestions")
-			.setDesc(`${dismissedCount} dismissed in ${Object.keys(s.dismissed).length} notes.`)
-			.addButton((b) => b.setButtonText("Restore all").onClick(async () => {
-				s.dismissed = {};
-				await this.plugin.saveSettings();
-				this.plugin.refreshEditors();
-				this.display();
-			}));
-
+		this.renderLegacy(this.general());
 		new Setting(containerEl).setName("Japanese").setHeading();
+		this.renderLegacy(this.japanese());
+	}
 
-		new Setting(containerEl)
-			.setName("Japanese punctuation")
-			.setDesc("Turn . , ? ! after converted words into 。、？！")
-			.addToggle((t) => t.setValue(s.jaPunctuation).onChange(async (v) => {
-				s.jaPunctuation = v;
-				await this.plugin.saveSettings();
-			}));
-
-		new Setting(containerEl)
-			.setName("Remove spaces between words")
-			.addToggle((t) => t.setValue(s.jaRemoveSpaces).onChange(async (v) => {
-				s.jaRemoveSpaces = v;
-				await this.plugin.saveSettings();
-			}));
-
-		new Setting(containerEl)
-			.setName("Long vowels in katakana as ー")
-			.setDesc("koohii → コーヒー instead of コオヒイ.")
-			.addToggle((t) => t.setValue(s.jaLongVowelMark).onChange(async (v) => {
-				s.jaLongVowelMark = v;
-				await this.plugin.saveSettings();
-			}));
-
-		new Setting(containerEl)
-			.setName("Learn katakana words")
-			.setDesc("When you convert a word with the katakana (or hiragana) command, remember it for automatic conversion.")
-			.addToggle((t) => t.setValue(s.jaLearn).onChange(async (v) => {
-				s.jaLearn = v;
-				await this.plugin.saveSettings();
-			}));
-
-		new Setting(containerEl)
-			.setName("Katakana words")
-			.setDesc("Words automatic conversion writes in katakana, one per line, in katakana. Built-in loanwords and katakana titles in your vocabulary folder are included already.")
-			.addTextArea((t) => {
-				t.setValue(s.learnedKatakana.join("\n")).onChange(async (v) => {
-					s.learnedKatakana = v.split(/\s+/).filter(Boolean);
-					await this.plugin.saveSettings();
+	private renderLegacy(defs: SettingDefinition[]): void {
+		for (const def of defs) {
+			const setting = new Setting(this.containerEl).setName(def.name);
+			if (typeof def.desc === "string") setting.setDesc(def.desc);
+			if (def.action) {
+				const run = def.action;
+				setting.addButton((b) => b.setButtonText("Run").onClick(() => run(setting.settingEl, 0)));
+				continue;
+			}
+			const c = def.control;
+			if (!c) continue;
+			const key = c.key;
+			const value = this.getControlValue(key);
+			const save = (v: unknown) => void this.setControlValue(key, v);
+			if (c.type === "toggle") setting.addToggle((t) => t.setValue(value as boolean).onChange(save));
+			else if (c.type === "color") setting.addColorPicker((p) => p.setValue(value as string).onChange(save));
+			else if (c.type === "dropdown") {
+				setting.addDropdown((d) => d.addOptions(c.options).setValue(value as string).onChange(save));
+			} else if (c.type === "textarea") {
+				setting.addTextArea((t) => {
+					t.setValue(value as string).onChange(save);
+					if (c.rows) t.inputEl.rows = c.rows;
 				});
-				t.inputEl.rows = 5;
-			});
-
-		new Setting(containerEl)
-			.setName("Always hiragana")
-			.setDesc("Words automatic conversion keeps in hiragana even if they look like loanwords. One per line, in katakana.")
-			.addTextArea((t) => {
-				t.setValue(s.learnedHiragana.join("\n")).onChange(async (v) => {
-					s.learnedHiragana = v.split(/\s+/).filter(Boolean);
-					await this.plugin.saveSettings();
+			} else if (c.type === "folder") {
+				setting.addSearch((search) => {
+					search.setPlaceholder(c.placeholder ?? "").setValue(value as string);
+					new FolderSuggest(this.app, search.inputEl, save);
+					search.onChange(save);
 				});
-				t.inputEl.rows = 3;
-			});
+			}
+		}
 	}
 }

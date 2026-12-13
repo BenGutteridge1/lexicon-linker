@@ -4,7 +4,7 @@
  * Dotted marker for words found in the vocabulary folder.
  * Drawn as a row of round dots a few pixels BELOW the text, under where
  * underlines and strikethroughs sit, so other decorations can't cover it.
- * box-decoration-break keeps the dots on every line when a word wraps.
+ * The dots tile horizontally, so a word that wraps keeps them on both lines.
  */
 .lexicon-linker-word {
 	background-image: radial-gradient(circle at center, var(--lexicon-linker-color, #D7A322) 0 1.3px, transparent 1.7px);
@@ -12,8 +12,6 @@
 	background-repeat: repeat-x;
 	background-position: 1px 100%;
 	padding-bottom: 4px;
-	-webkit-box-decoration-break: clone;
-	box-decoration-break: clone;
 	cursor: pointer;
 }
 
