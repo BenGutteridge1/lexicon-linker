@@ -94,7 +94,7 @@
 
 /* Small kana (ゃ ゅ ょ っ ァ …), when the "Small kana" setting is on. Smaller ones
    stay on the baseline, where small kana sit in horizontal text. */
-.lexicon-linker-small-kana {
+.lexicon-linker-small-kana.is-coloured {
 	color: var(--text-accent);
 }
 

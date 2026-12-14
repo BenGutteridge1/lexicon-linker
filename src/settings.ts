@@ -175,7 +175,7 @@ export class LexiconLinkerSettingTab extends PluginSettingTab {
 				control: {
 					type: "dropdown",
 					key: "smallKana",
-					options: { normal: "As the font draws them", colour: "Accent colour", "colour-smaller": "Accent colour and smaller" },
+					options: { normal: "As the font draws them", smaller: "Smaller", colour: "Accent colour", "colour-smaller": "Accent colour and smaller" },
 				},
 			},
 			{

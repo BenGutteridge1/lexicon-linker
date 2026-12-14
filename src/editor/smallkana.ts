@@ -3,7 +3,7 @@ import { Decoration, DecorationSet, EditorView, ViewPlugin, ViewUpdate } from "@
 import { refreshEffect } from "./highlight";
 import type { LexiconLinkerSettings } from "../settings";
 
-export type SmallKanaStyle = "normal" | "colour" | "colour-smaller";
+export type SmallKanaStyle = "normal" | "smaller" | "colour" | "colour-smaller";
 
 /** Small kana: ぁぃぅぇぉっゃゅょゎゕゖ, their katakana forms, and the Ainu small katakana. */
 export const SMALL_KANA = /[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶㇰ-ㇿ]+/g;
@@ -11,7 +11,10 @@ export const SMALL_KANA = /[ぁぃぅぇぉっゃゅょゎゕゖァィゥェォ�
 export const SMALL_CLASS = "lexicon-linker-small-kana";
 
 function classes(style: SmallKanaStyle): string {
-	return style === "colour-smaller" ? `${SMALL_CLASS} is-smaller` : SMALL_CLASS;
+	const mods = [SMALL_CLASS];
+	if (style === "colour" || style === "colour-smaller") mods.push("is-coloured");
+	if (style === "smaller" || style === "colour-smaller") mods.push("is-smaller");
+	return mods.join(" ");
 }
 
 /** Marks small kana in the editor so they're easy to tell from full-size ones. */

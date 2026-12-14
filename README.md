@@ -100,7 +100,7 @@ The dots are larger and more widely spaced than a normal dotted underline. They'
 
 ### Small kana
 
-Some fonts draw small kana (ゃ ゅ ょ っ ァ ィ …) only a little smaller than full-size ones. Under **Settings → Lexicon Linker → Small kana**, you can show them in your accent colour, or in your accent colour and smaller. This works in the editor and in reading view.
+Some fonts draw small kana (ゃ ゅ ょ っ ァ ィ …) only a little smaller than full-size ones. Under **Settings → Lexicon Linker → Small kana**, you can show them smaller, in your accent colour, or both. This works in the editor and in reading view.
 ## Limitations
 
 - **No highlights in Reading view.** They appear in Live Preview and Source mode, where you write. In Live Preview, Obsidian draws inline HTML such as `<u>word</u>` as one block, so plugins can't mark words inside it until you put the cursor there.
