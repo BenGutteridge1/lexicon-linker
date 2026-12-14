@@ -28,7 +28,10 @@ function teForms(te: string, ta: string): string[] {
 	for (const x of TA_EXT) out.push(ta + x);
 	// て→ちゃ / で→じゃ contractions
 	const ch = te.endsWith("で") ? te.slice(0, -1) + "じゃ" : te.slice(0, -1) + "ちゃ";
-	out.push(ch + "う", ch + "った");
+	out.push(ch + "う", ch + "った", ch + "います", ch + "いました");
+	// ておく → とく, でおく → どく
+	const to = te.endsWith("で") ? te.slice(0, -1) + "ど" : te.slice(0, -1) + "と";
+	out.push(to + "く", to + "いた", to + "いて", to + "きます");
 	return out;
 }
 
@@ -37,7 +40,8 @@ function ichidan(stem: string): string[] {
 	for (const s of [...NEG, ...MASU]) out.push(stem + s);
 	for (const t of teForms("て", "た")) out.push(stem + t);
 	for (const s of ["れば", "よう", "ろ", "よ", "られる", "られない", "られた", "られます", "られません", "られて",
-		"させる", "させない", "させた", "させます", "させられる", "れる", "れない", "れます"]) out.push(stem + s);
+		"させる", "させない", "させた", "させます", "させて", "させられる", "させられた", "させられない", "させられます",
+		"させられて", "れる", "れない", "れます", "れた"]) out.push(stem + s);
 	return out;
 }
 
@@ -52,7 +56,8 @@ function godan(stem: string, last: string, isIku: boolean): string[] {
 	for (const t of teForms(te, ta)) out.push(stem + t);
 	out.push(stem + g.e + "ば", stem + g.e, stem + g.o + "う");
 	for (const s of ["る", "ない", "ます", "ません", "た", "なかった", "て"]) out.push(stem + g.e + s); // potential
-	for (const s of ["れる", "れた", "れない", "れます", "せる", "せた", "せない", "せます", "せられる", "される"]) out.push(stem + g.a + s);
+	for (const s of ["れる", "れた", "れない", "れます", "れて", "せる", "せた", "せない", "せます", "せて",
+		"せられる", "せられた", "せられない", "せられます", "される", "された", "されない", "されます"]) out.push(stem + g.a + s);
 	return out;
 }
 

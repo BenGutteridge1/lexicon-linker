@@ -147,6 +147,8 @@ export class TermIndex {
 			while (j < text.length && HANGUL.test(text[j])) j++;
 			return KO_ALLOWED.has(text.slice(end, j));
 		}
+		// でした / でしょう are the copula, not で + a form of する
+		if (before === "で" && text[start] === "し") return false;
 		// Japanese: no spaces, so use the word segmenter to avoid 本 matching inside 日本
 		const b = jaBounds();
 		if (b.size === 0) return true;

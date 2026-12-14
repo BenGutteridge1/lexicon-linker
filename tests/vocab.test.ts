@@ -46,6 +46,15 @@ test("korean conjugations", () => {
 	for (const x of ["바빠요"]) assert.ok(koreanForms("바쁘다").includes(x), x);
 });
 
+test("copula and contractions", () => {
+	const ix = index(note("する"), note("静か"), note("食べる"));
+	assert.deepEqual(found(ix, "静かでした"), ["静か→静か"]);
+	assert.deepEqual(found(ix, "食べさせられた"), ["食べさせられた→食べる"]);
+	assert.deepEqual(found(ix, "食べとく"), ["食べとく→食べる"]);
+	const ko = index(note("친구"));
+	assert.deepEqual(found(ko, "친구에게서"), ["친구에게서→친구"].map((x) => x.replace("에게서", "")));
+});
+
 test("matching in text", () => {
 	const ix = index(note("食べる"), note("本"), note("日本"), note("먹다"), note("학교"), note("cat"));
 	assert.deepEqual(found(ix, "昨日すしを食べました。"), ["食べました→食べる"]);

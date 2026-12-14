@@ -10,7 +10,7 @@ import {
 } from "./hangul";
 import { BUILTIN_KOREAN } from "./lexicon";
 
-interface BoundEntry { jong: number; cho: number; iOnly: boolean | null; }
+interface BoundEntry { jong: number; cho: number; iOnly: boolean | null; pen: number; }
 
 const BOUND = new Map<string, BoundEntry[]>();
 const addBound = (s: string, e: BoundEntry) => {
@@ -24,22 +24,65 @@ const addBound = (s: string, e: BoundEntry) => {
 		BOUND.set(l, ll);
 	}
 };
+// How each final is spelled when no sound change applies (the letters of the Hangul).
+const SPELLING: string[] = [
+	"", "g", "kk", "gs", "n", "nj", "nh", "d", "l", "lg", "lm", "lb", "ls", "lt", "lp", "lh", "m",
+	"b", "bs", "s", "ss", "ng", "j", "ch", "k", "t", "p", "h",
+];
+
 for (let jong = 0; jong < 28; jong++) {
 	for (let cho = 0; cho < 19; cho++) {
+		const plain = SPELLING[jong] + ONSET_R[cho];
+		// a reading with a sound change (ㄹ+ㄴ → ll) is a little less likely than one without (ㄹ+ㄹ → ll)
+		const changed = (s: string) => (s === plain || s === plain.replace(/r/g, "l") ? 0 : 0.3);
 		const a = boundary(jong, cho, 0);
 		const b = boundary(jong, cho, I_VOWEL);
-		if (a === b) addBound(a, { jong, cho, iOnly: null });
+		if (a === b) addBound(a, { jong, cho, iOnly: null, pen: changed(a) });
 		else {
-			addBound(a, { jong, cho, iOnly: false });
-			addBound(b, { jong, cho, iOnly: true });
+			addBound(a, { jong, cho, iOnly: false, pen: changed(a) });
+			addBound(b, { jong, cho, iOnly: true, pen: changed(b) });
 		}
+	}
+}
+// Spelling-based input (hapnida, bab-eul, os-i): the Hangul letters as written,
+// ignoring sound changes. Used only when nothing else fits as well.
+for (let jong = 1; jong < 28; jong++) {
+	for (let cho = 0; cho < 19; cho++) {
+		const s = SPELLING[jong] + ONSET_R[cho];
+		if ((BOUND.get(s) ?? []).some((e) => e.jong === jong && e.cho === cho)) continue;
+		addBound(s, { jong, cho, iOnly: null, pen: 1.2 });
+	}
+}
+
+// Informal: a final written as it sounds at the end of a word, before a vowel or
+// consonant without the sound change (hangukeo → 한국어, hapnida → 합니다).
+for (let jong = 1; jong < 28; jong++) {
+	for (let cho = 0; cho < 19; cho++) {
+		const s = FINAL_R[jong] + ONSET_R[cho];
+		if ((BOUND.get(s) ?? []).some((e) => e.jong === jong && e.cho === cho)) continue;
+		addBound(s, { jong, cho, iOnly: null, pen: 1.2 });
+	}
+}
+
+// Informal / McCune–Reischauer: k, t, p, ch between syllables for ㄱ, ㄷ, ㅂ, ㅈ (taekwondo)
+for (const [s, cho] of [["k", 0], ["t", 3], ["p", 7], ["ch", 12]] as [string, number][]) {
+	addBound(s, { jong: 0, cho, iOnly: null, pen: 1.5 });
+}
+
+// Written as heard: hakkyo → 학교 (final k + k for ㄱ), meokgesseumnida → 먹겠습니다
+// (ㅆ+ㅅ written "ss" once)
+for (const jong of [1, 7, 17, 19, 20, 22, 23, 24, 25, 26]) {
+	for (const [s, cho] of [["k", 0], ["t", 3], ["p", 7], ["ch", 12], ["s", 9]] as [string, number][]) {
+		addBound(FINAL_R[jong] + s, { jong, cho, iOnly: null, pen: 1.5 });
+		const sp = SPELLING[jong];
+		if (sp.endsWith(s[0])) addBound(sp + s.slice(1), { jong, cho, iOnly: null, pen: 1.2 });
 	}
 }
 
 // Informal spellings that keep a silent ㅎ: johayo → 좋아요, silheoyo → 싫어요
-addBound("h", { jong: 27, cho: O, iOnly: null });
-addBound("nh", { jong: 6, cho: O, iOnly: null });
-addBound("lh", { jong: 15, cho: O, iOnly: null });
+addBound("h", { jong: 27, cho: O, iOnly: null, pen: 0 });
+addBound("nh", { jong: 6, cho: O, iOnly: null, pen: 0 });
+addBound("lh", { jong: 15, cho: O, iOnly: null, pen: 0 });
 
 // pronunciation finals (word end)
 const FINALS = new Map<string, number[]>();
@@ -62,7 +105,14 @@ ONSET_R.forEach((r, cho) => {
 	if (r === "r") ONSETS.push(["l", cho]);
 });
 const VOWEL_SET = new Set(VOWEL_R);
-const VOWELS: [string, number][] = VOWEL_R.map((r, jung) => [r, jung] as [string, number]);
+// [spelling, vowel, penalty]. The extra entries are common informal or McCune–Reischauer
+// spellings without breves (pyonji, kkut, hakseng). Their penalty is high enough that they
+// only win when they make a word the lexicon or your vocabulary knows.
+const ALT_PEN = 3.5;
+const VOWELS: [string, number, number][] = [
+	...VOWEL_R.map((r, jung) => [r, jung, 0] as [string, number, number]),
+	["o", 4, ALT_PEN], ["yo", 6, ALT_PEN], ["u", 18, ALT_PEN], ["e", 1, ALT_PEN], ["wo", 4, ALT_PEN + 1],
+];
 
 function codaPenalty(jong: number): number {
 	if (jong === 0) return 0;
@@ -74,7 +124,7 @@ function codaPenalty(jong: number): number {
 }
 
 interface Partial { jong: number; tail: Syl[]; pen: number; }
-const CAP = 150;
+const CAP = 500;
 
 function parseWord(r: string, spellFinal: boolean): { syls: Syl[]; pen: number }[] {
 	const n = r.length;
@@ -87,23 +137,32 @@ function parseWord(r: string, spellFinal: boolean): { syls: Syl[]; pen: number }
 		if (hit) return hit;
 		const out: Partial[] = [];
 		const rest = r.slice(p);
-		const finals = spellFinal ? SPELL_FINALS[rest] ?? FINALS.get(rest) : FINALS.get(rest);
-		if (finals) for (const jong of finals) out.push({ jong, tail: [], pen: codaPenalty(jong) });
+		// pronunciation finals (bap, ot); spelling finals (bab, os) too, at a cost, except
+		// before a hyphen where they're the norm (iss-eoyo)
+		const pron = FINALS.get(rest) ?? [];
+		for (const jong of pron) out.push({ jong, tail: [], pen: codaPenalty(jong) });
+		for (const jong of SPELL_FINALS[rest] ?? []) {
+			if (pron.includes(jong)) continue;
+			out.push({ jong, tail: [], pen: codaPenalty(jong) + (spellFinal ? 0 : 1.2) });
+		}
 		for (let q = p; q <= Math.min(n, p + 4); q++) {
 			const entries = BOUND.get(r.slice(p, q));
 			if (!entries) continue;
-			for (const [vr, jung] of vowelsAt(q)) {
+			for (const [vr, jung, vpen] of vowelsAt(q)) {
 				const isI = jung === I_VOWEL;
 				const sub = suffix(q + vr.length);
 				if (!sub.length) continue;
 				for (const e of entries) {
 					if (e.iOnly !== null && e.iOnly !== isI) continue;
-					let pen = codaPenalty(e.jong);
+					let pen = codaPenalty(e.jong) + e.pen + vpen;
 					if (q === p) {
-						// "eo" is ㅓ, not ㅔ+ㅗ, unless written with a hyphen
-						let merged = false;
-						for (let k = 1; k <= 3 && k <= p; k++) if (VOWEL_SET.has(r.slice(p - k, p) + vr)) merged = true;
-						pen += merged ? 2.5 : e.jong === 0 ? 0.6 : 0;
+						// "eo" is ㅓ and "wae" is ㅙ, never ㅔ+ㅗ or 와+에: Revised Romanization
+						// writes a hyphen when two vowels meet (ga-eul)
+						// compare with the whole previous vowel: gyo+e is 교에, not ㄱ+ㅛ+ㅚ
+						let prevV = "";
+						for (let k = 3; k >= 1; k--) if (k <= p && VOWEL_SET.has(r.slice(p - k, p))) { prevV = r.slice(p - k, p); break; }
+						if (prevV && VOWEL_SET.has(prevV + vr)) continue;
+						if (e.jong === 0) pen += 0.6;
 					}
 					if (e.cho === O && e.jong !== 0 && e.jong !== 21) pen += 0.4;
 					for (const s of sub) {
@@ -128,9 +187,9 @@ function parseWord(r: string, spellFinal: boolean): { syls: Syl[]; pen: number }
 	starts.push(["k", 0, 1], ["t", 3, 1], ["p", 7, 1], ["ch", 12, 1]);
 	for (const [or, cho, extra] of starts) {
 		if (!r.startsWith(or)) continue;
-		for (const [vr, jung] of vowelsAt(or.length)) {
+		for (const [vr, jung, vpen] of vowelsAt(or.length)) {
 			for (const s of suffix(or.length + vr.length)) {
-				results.push({ syls: [{ cho, jung, jong: s.jong }, ...s.tail], pen: s.pen + extra });
+				results.push({ syls: [{ cho, jung, jong: s.jong }, ...s.tail], pen: s.pen + extra + vpen });
 			}
 		}
 	}
@@ -147,7 +206,9 @@ function coverage(word: string, lex: (s: string) => boolean): number {
 		best[i] = best[i + 1];
 		for (let len = 1; len <= Math.min(8, n - i); len++) {
 			const piece = chars.slice(i, i + len).join("");
-			if (lex(piece)) best[i] = Math.max(best[i], len * (len > 1 ? 1.2 : 1) + best[i + len]);
+			// one long known word is better evidence than several short ones (먹었어요 vs 먹어+써요)
+			// and a lone syllable (어, 또, 게) is weak evidence on its own
+			if (lex(piece)) best[i] = Math.max(best[i], (len === 1 ? 0.6 : len * (1 + 0.2 * (len - 1))) + best[i + len]);
 		}
 		// grammar patterns on a stem syllable
 		const s = syl[i];
@@ -185,7 +246,8 @@ export function convertRomaja(text: string, opts: RomajaOptions = {}): RomajaRes
 	const lex = (s: string) => BUILTIN_KOREAN.has(s) || !!opts.extraWords?.has(s);
 	const skipped: string[] = [];
 	const notes: string[] = [];
-	const out = text.replace(/[A-Za-z]+(?:['’\-.][A-Za-z]+)*/g, (word) => {
+	const mr = text.replace(/\b(ch|[ptk])['’](?=[aeiouwyŏŭ])/gi, "$1").replace(/w[ŏǒ]/g, "wo").replace(/[ŏǒ]/g, "eo").replace(/[ŎǑ]/g, "Eo").replace(/[ŭǔ]/g, "eu").replace(/[ŬǓ]/g, "Eu");
+	const out = mr.replace(/[A-Za-z]+(?:['’\-.][A-Za-z]+)*/g, (word) => {
 		const parts = word.toLowerCase().replace(/shi/g, "si").split(/['’\-.]/);
 		let res = "";
 		const alts: string[] = [];

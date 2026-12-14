@@ -46,11 +46,16 @@ export const SYLLABLES: Record<string, string> = {
 	xya: "ゃ", xyu: "ゅ", xyo: "ょ",
 	xtu: "っ", xtsu: "っ", xwa: "ゎ",
 	xka: "ゕ", xke: "ゖ",
+	// the same with l (both are standard IME spellings)
+	la: "ぁ", li: "ぃ", lu: "ぅ", le: "ぇ", lo: "ぉ",
+	lya: "ゃ", lyu: "ゅ", lyo: "ょ",
+	ltu: "っ", ltsu: "っ", lwa: "ゎ",
+	lka: "ゕ", lke: "ゖ",
 };
 
 // Spellings that mean something different when writing loanwords in katakana.
 export const KATAKANA_OVERRIDES: Record<string, string> = {
-	ti: "てぃ", di: "でぃ", tu: "とぅ", du: "どぅ", wo: "うぉ",
+	ti: "てぃ", di: "でぃ", tu: "とぅ", du: "どぅ", wo: "うぉ", dyu: "でゅ",
 };
 
 export const VOWELS = "aiueo";
@@ -105,7 +110,9 @@ export function katakanaLongVowels(kata: string): string {
 		const hira = katakanaToHiragana(ch);
 		const prev = out.length ? Array.from(out).pop()! : "";
 		const v = VOWEL_KANA[hira];
-		if (v && prev && prev !== "ー" && vowelOfKana(prev) === v) {
+		// not when a small vowel follows: スウェ (suwe) is a different sound to スー
+		const nextSmall = i + 1 < chars.length && /[ァィゥェォャュョヮぁぃぅぇぉゃゅょゎ]/.test(chars[i + 1]);
+		if (v && prev && prev !== "ー" && !nextSmall && vowelOfKana(prev) === v) {
 			out += "ー";
 			continue;
 		}

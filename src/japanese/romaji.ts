@@ -47,6 +47,15 @@ const OO_WORDS = [
 ];
 const EE_WORDS = ["ee", "nee", "oneesan", "oneechan", "eeto", "heee", "hee"];
 
+// Common words usually typed without the apostrophe that separates ん from a
+// following vowel or y (kin'youbi). Plain Hepburn would read them as にゃ/ね etc.
+const N_APOSTROPHE: Record<string, string> = {
+	kinyoubi: "kin'youbi", kinyou: "kin'you", honya: "hon'ya", honyasan: "hon'yasan", konya: "kon'ya",
+	genin: "gen'in", senen: "sen'en", manin: "man'in", tenin: "ten'in", shinya: "shin'ya",
+	shinyuu: "shin'yuu", hanei: "han'ei", renai: "ren'ai",
+	kenichi: "ken'ichi", junichi: "jun'ichi", shunichi: "shun'ichi", junichirou: "jun'ichirou",
+};
+
 const HONORIFIC_SUFFIXES = new Set([
 	"san", "sama", "chan", "kun", "sensei", "senpai", "sempai", "dono", "tachi", "shi", "senshu",
 ]);
@@ -163,7 +172,7 @@ export function wordToKana(word: string, katakanaMode: boolean): string | null {
 			out += "ん"; i++; continue; // shimbun, sempai
 		}
 		// Sokuon: doubled consonant, or t before ch
-		if (next && c === next && !isVowel(c) && c !== "n" && /[a-z]/.test(c)) {
+		if (next && c === next && !isVowel(c) && c !== "n" && c !== "l" && c !== "x" && /[a-z]/.test(c)) {
 			out += "っ"; i++; continue;
 		}
 		if (c === "t" && next === "c" && w[i + 2] === "h") { out += "っ"; i++; continue; }
@@ -243,13 +252,19 @@ function particle(w: string, ctx: WordCtx): string | null {
 
 function convertWord(raw: string, ctx: WordCtx, katakana: boolean, opts: RomajiOptions, notes: string[]): string | null {
 	const lower = raw.toLowerCase();
+	if (katakana && ctx.prev !== undefined) {
+		// a whole sentence in katakana still writes particles as ハ/ヲ/ヘ
+		const p = lower === "wa" || lower === "ha" ? "ハ" : lower === "wo" || lower === "o" ? "ヲ" : lower === "e" || lower === "he" ? "ヘ" : null;
+		if (p && !(lower === "wa" && particle(lower, ctx) === "わ")) return p;
+	}
 	if (!katakana) {
 		const p = particle(lower, ctx);
 		if (p) {
 			if (lower === "wa" && p === "わ") notes.push("wa → わ (sentence-final)");
 			return p;
 		}
-		if (FIXED[lower]) return FIXED[lower];
+		const plain = lower.replace(/['’]/g, "");
+		if (FIXED[plain]) return FIXED[plain];
 		// joined particle: watashiwa, koreo
 		for (const base of JOINABLE) {
 			if (lower.startsWith(base) && lower.length > base.length) {
@@ -262,7 +277,8 @@ function convertWord(raw: string, ctx: WordCtx, katakana: boolean, opts: RomajiO
 			}
 		}
 	}
-	const parts = splitHonorifics(raw);
+	const nWord = N_APOSTROPHE[raw.toLowerCase()];
+	const parts = splitHonorifics(nWord ?? raw);
 	let out = "";
 	for (const part of parts) {
 		let pre = katakana ? expandMacronsKatakana(part) : expandMacronsHiragana(part).toLowerCase();
@@ -288,7 +304,7 @@ function convertWord(raw: string, ctx: WordCtx, katakana: boolean, opts: RomajiO
 }
 
 // Spellings that only occur in loanwords.
-const FOREIGN_PATTERN = /(f[aieo]|v[aiueo]|she|je|che|ts[aieo]|thi|dhi|twu|dwu|w[ie]|kw[aieo]|gwa|ye|[aiueo]-)/;
+const FOREIGN_PATTERN = /(f[aieo]|v[aiueo]|she|je|che|ts[aieo]|thi|dhi|twu|dwu|w[ie]|kw[aieo]|gwa|ye|dyu|[aiueo]-)/;
 
 /** Katakana form of a word for dictionary lookups (long vowels normalised to ー). */
 export function katakanaKey(word: string): string | null {
@@ -311,12 +327,15 @@ export function looksKatakana(raw: string, opts: RomajiOptions): boolean {
 	for (const v of variants(key)) {
 		if (BUILTIN_LOANWORDS.has(v) || opts.extraKatakana?.has(v)) return true;
 	}
-	return FOREIGN_PATTERN.test(raw.toLowerCase().replace(/[āīūēōâîûêô]/g, (m) => MACRON[m] + MACRON[m]));
+	const w = raw.toLowerCase().replace(/[āīūēōâîûêô]/g, (m) => MACRON[m] + MACRON[m]);
+	// "di" is ディ in loanwords (disuku), but ぢ in a few native words (chidimu, hanadi)
+	if (w.includes("di") && !/(chi|ti|na)di/.test(w)) return true;
+	return FOREIGN_PATTERN.test(w);
 }
 
 const PUNCT: Record<string, string> = {
 	".": "。", ",": "、", "?": "？", "!": "！", "~": "〜", ":": "：", ";": "；",
-	"(": "（", ")": "）",
+	"(": "（", ")": "）", "]": "」",
 };
 
 /** Convert romaji text (which may contain markdown and non-romaji words) to kana. */
@@ -385,12 +404,12 @@ export function convertRomaji(text: string, opts: RomajiOptions): ConversionResu
 		let s = t.text;
 		if (opts.punctuation && leftConv) {
 			// punctuation directly following a converted word
-			s = s.replace(/^([ \t*_=~`]*)([.,?!~:;)]+)/, (_m, lead: string, p: string) =>
+			s = s.replace(/^([ \t*_=~`]*)([.,?!~:;)\]]+)/, (_m, lead: string, p: string) =>
 				lead + Array.from(p).map((c) => PUNCT[c] ?? c).join(""));
 			s = s.replace(/^([ \t*_=~`]*)"/, "$1」");
 		}
 		if (opts.punctuation && rightConv) {
-			s = s.replace(/"([ \t*_=~`]*)$/, "「$1").replace(/\(([ \t*_=~`]*)$/, "（$1");
+			s = s.replace(/"([ \t*_=~`]*)$/, "「$1").replace(/\(([ \t*_=~`]*)$/, "（$1").replace(/\[([ \t*_=~`]*)$/, "「$1");
 		}
 		if (opts.removeSpaces && leftConv && rightConv && !s.includes("\n")) {
 			s = s.replace(/[ \t]+/g, "");

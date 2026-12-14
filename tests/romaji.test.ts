@@ -30,7 +30,7 @@ const cases: [string, string][] = [
 	["shimbun", "しんぶん"],
 	["sempai", "せんぱい"],
 	["kon'ya", "こんや"],
-	["konya", "こにゃ"],
+	["konya", "こんや"],
 	["shin'ichi", "しんいち"],
 	["onna", "おんな"],
 	["konnichi", "こんにち"],
@@ -98,4 +98,26 @@ test("zu/ji spellings", () => {
 	const r = convertRomaji("kizukimashita", base);
 	assert.equal(r.text, "きづきました");
 	assert.equal(r.notes.length, 1);
+});
+
+test("small kana and IME spellings", () => {
+	const cases: [string, string][] = [
+		["la", "ぁ"], ["ltsu", "っ"], ["lyo", "ょ"], ["xtsu", "っ"], ["kixyu", "きゅ"],
+		["kon'nichiwa", "こんにちは"], ["kinyoubi", "きんようび"], ["honya", "ほんや"], ["genin", "げんいん"],
+		["kinen", "きねん"], ["kore wa [hon] desu.", "これは「ほん」です。"],
+	];
+	const bad = cases.filter(([r, w]) => h(r) !== w).map(([r, w]) => `${r} → ${h(r)} (want ${w})`);
+	assert.deepEqual(bad, []);
+	assert.equal(h("hello"), "hello"); // l is not doubled into っ
+});
+
+test("katakana small vowels and particles", () => {
+	const cases: [string, string][] = [
+		["dyuetto", "デュエット"], ["suwetaa", "スウェター"], ["kafee", "カフェー"], ["fooku", "フォーク"],
+		["watashi wa robotto desu", "ワタシハロボットデス"], ["kore wo kudasai", "コレヲクダサイ"],
+	];
+	const bad = cases.filter(([r, w]) => k(r) !== w).map(([r, w]) => `${r} → ${k(r)} (want ${w})`);
+	assert.deepEqual(bad, []);
+	assert.equal(a("disuku"), "ディスク");
+	assert.equal(a("hanadi"), "はなぢ");
 });

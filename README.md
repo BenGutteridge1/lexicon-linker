@@ -27,7 +27,7 @@ The converter doesn't map letters one by one. It reads each word in context:
 - **ん, っ and long vowels.** `kon'ya` → こんや vs `konya` → こにゃ, `konnichi`, `shimbun`/`sempai`, `matcha` → まっちゃ. With macrons, ō becomes おう except in the おお words (`ōkii` → おおきい, `tōi` → とおい), and ē becomes えい except in the ええ words (`onēsan`).
 - **ず/づ and じ/ぢ.** `tsuzuku` → つづく, `hanaji` → はなぢ, `chijimu` → ちぢむ.
 - **Honorifics.** `Tanaka-san` → たなかさん, `o-cha` → おちゃ.
-- Hepburn, Kunrei-shiki and IME (wāpuro) spellings all work. Punctuation becomes Japanese punctuation, and the spaces between words are removed (both can be turned off). Markdown such as `**bold**` is kept.
+- Hepburn, Kunrei-shiki and IME (wāpuro) spellings all work, including small kana typed with `x` or `l` (`xtsu`, `lya`). Common words typed without the ん apostrophe come out right (`kinyoubi` → きんようび, `honya` → ほんや), and `[ ]` becomes 「」. Punctuation becomes Japanese punctuation, and the spaces between words are removed (both can be turned off). Markdown such as `**bold**` is kept.
 - Anything that isn't valid romaji (an English word, say) is left unchanged, and a notice tells you which words were skipped.
 
 **When it can't be sure, it says so.** A few things can't be decided from romaji alone. For those it picks the likelier reading and shows a "Check:" notice:
@@ -43,7 +43,7 @@ In automatic mode, a word becomes katakana when any of these is true:
 
 - You wrote it in CAPITALS (`PIZA` → ピザ). This is the guaranteed way.
 - It's in the built-in list of about 300 common loanwords, or it's a katakana title in your vocabulary folder.
-- It uses sounds only loanwords have: `fa`/`fi`/`fe`/`fo`, `v`, `she`/`je`/`che`, `ti`/`di`, or a hyphen for a long vowel (`ra-men` → ラーメン).
+- It uses sounds only loanwords have: `fa`/`fi`/`fe`/`fo`, `v`, `she`/`je`/`che`, `di`, `dyu`, or a hyphen for a long vowel (`ra-men` → ラーメン).
 - You converted it with the katakana command before. The plugin remembers words you convert explicitly. Converting a word with the hiragana command teaches it the opposite. You can edit both lists in settings.
 
 ### Korean
@@ -54,7 +54,15 @@ Revised Romanization spells words the way they sound, not the way they're writte
 - grammar patterns such as -습니다/-ㅂ니다 and the past tense ㅆ,
 - every Korean word in your vocabulary folder, with its conjugations.
 
-So the more words you collect, the more accurate it gets. To force a spelling, mark where a syllable ends with a hyphen: `iss-eoyo` → 있어요, `meok-eoyo` → 먹어요. Informal spellings such as `kimchi`, `mashisseoyo` and `johayo` also work.
+So the more words you collect, the more accurate it gets. To force a spelling, mark where a syllable ends with a hyphen: `iss-eoyo` → 있어요, `meok-eoyo` → 먹어요. Two vowels written together are always read as one vowel, as Revised Romanization intends: `wae` → 왜, `nae` → 내 (write `na-e` for 나에).
+
+Informal spellings also work:
+
+- written as heard: `kimchi`, `hakkyo`, `johayo`, `mashisseoyo`, `jal meokgesseumnida`
+- written letter by letter: `bab`, `os`, `hapnida`
+- McCune–Reischauer, with or without breves: `p'yŏnji`, `pyonji`, `ch'ingu`, `hangŭl`
+
+Spellings that use a different vowel (`hakseng`, `kkut`) are only accepted when they make a word the plugin knows.
 
 ## Finding your vocabulary words
 
