@@ -62,17 +62,14 @@ export function markSmallKana(el: HTMLElement, style: SmallKanaStyle) {
 		if (SMALL_KANA.test(t.data)) nodes.push(t);
 	}
 	for (const t of nodes) {
-		const frag = doc.createDocumentFragment();
+		const frag = createFragment();
 		let last = 0;
 		for (const m of t.data.matchAll(SMALL_KANA)) {
-			if (m.index > last) frag.append(t.data.slice(last, m.index));
-			const span = doc.createElement("span");
-			span.className = classes(style);
-			span.textContent = m[0];
-			frag.append(span);
+			if (m.index > last) frag.appendText(t.data.slice(last, m.index));
+			frag.createSpan({ cls: classes(style).split(" "), text: m[0] });
 			last = m.index + m[0].length;
 		}
-		if (last < t.data.length) frag.append(t.data.slice(last));
+		if (last < t.data.length) frag.appendText(t.data.slice(last));
 		t.replaceWith(frag);
 	}
 }
