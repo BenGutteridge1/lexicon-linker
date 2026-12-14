@@ -98,7 +98,6 @@ The dots are larger and more widely spaced than a normal dotted underline. They'
 - Restore dismissed suggestions (per note there's also a command).
 - Japanese: punctuation, spaces, ー for long vowels in katakana, learning, and the katakana / always-hiragana word lists.
 
-
 ### Small kana
 
 Some fonts draw small kana (ゃ ゅ ょ っ ァ ィ …) only a little smaller than full-size ones. Under **Settings → Lexicon Linker → Small kana**, you can show them in your accent colour, or in your accent colour and smaller. This works in the editor and in reading view.
