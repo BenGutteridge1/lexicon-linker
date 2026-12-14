@@ -1,6 +1,7 @@
 import { AbstractInputSuggest, App, PluginSettingTab, Setting, TFolder, prepareFuzzySearch, requireApiVersion } from "obsidian";
 import type { SettingDefinition, SettingDefinitionItem } from "obsidian";
 import type LexiconLinkerPlugin from "./main";
+import type { SmallKanaStyle } from "./editor/smallkana";
 
 export type LinkStyle = "markdown" | "wikilink" | "vault";
 
@@ -15,6 +16,7 @@ export interface LexiconLinkerSettings {
 	jaRemoveSpaces: boolean;
 	jaLongVowelMark: boolean;
 	jaLearn: boolean;
+	smallKana: SmallKanaStyle;
 	learnedKatakana: string[];
 	learnedHiragana: string[];
 	/** Per-note dismissed suggestions: path → fingerprints. */
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: LexiconLinkerSettings = {
 	jaRemoveSpaces: true,
 	jaLongVowelMark: true,
 	jaLearn: true,
+	smallKana: "normal",
 	learnedKatakana: [],
 	learnedHiragana: [],
 	dismissed: {},
@@ -80,7 +83,7 @@ export class LexiconLinkerSettingTab extends PluginSettingTab {
 		else s[key] = value;
 		await this.plugin.saveSettings();
 		if (key === "vocabFolder") this.plugin.rebuildIndex();
-		else if (key === "highlight" || key === "skipSingleKana" || key === "excludedFolders") this.plugin.refreshEditors();
+		else if (key === "highlight" || key === "skipSingleKana" || key === "excludedFolders" || key === "smallKana") this.plugin.refreshEditors();
 		else if (key === "highlightColor") this.plugin.applyColor();
 	}
 
@@ -165,6 +168,15 @@ export class LexiconLinkerSettingTab extends PluginSettingTab {
 				name: "Long vowels in katakana as ー",
 				desc: "koohii → コーヒー instead of コオヒイ.",
 				control: { type: "toggle", key: "jaLongVowelMark" },
+			},
+			{
+				name: "Small kana",
+				desc: "Make small kana (ゃ ゅ ょ っ ァ ィ …) easier to tell apart from full-size ones. Applies in the editor and reading view.",
+				control: {
+					type: "dropdown",
+					key: "smallKana",
+					options: { normal: "As the font draws them", colour: "Accent colour", "colour-smaller": "Accent colour and smaller" },
+				},
 			},
 			{
 				name: "Learn katakana words",

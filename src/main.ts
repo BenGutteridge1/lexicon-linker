@@ -1,4 +1,4 @@
-import { Editor, Menu, Notice, Plugin, TFile, normalizePath, editorInfoField } from "obsidian";
+import { Editor, MarkdownView, Menu, Notice, Plugin, TFile, normalizePath, editorInfoField } from "obsidian";
 import type { EditorView } from "@codemirror/view";
 import type { Text } from "@codemirror/state";
 import { DEFAULT_SETTINGS, LexiconLinkerSettings, LexiconLinkerSettingTab } from "./settings";
@@ -6,6 +6,7 @@ import { VocabIndex } from "./vocab/index";
 import type { Match, Term } from "./vocab/matcher";
 import { HighlightPlugin, highlightExtension, refreshEffect, fingerprint, occurrence } from "./editor/highlight";
 import { LinkPopover, HOVER_SOURCE } from "./editor/popover";
+import { markSmallKana, smallKanaExtension } from "./editor/smallkana";
 import { convertRomaji, KanaTarget, looksKatakana, katakanaKey } from "./japanese/romaji";
 import { BUILTIN_LOANWORDS } from "./japanese/loanwords";
 import { convertRomaja } from "./korean/romaja";
@@ -18,10 +19,12 @@ export default class LexiconLinkerPlugin extends Plugin {
 	settings!: LexiconLinkerSettings;
 	index!: VocabIndex;
 	private views = new Set<HighlightPlugin>();
+	private renderedSmallKana = "";
 	private highlightPlugin!: ReturnType<typeof highlightExtension>["plugin"];
 
 	async onload() {
 		await this.loadSettings();
+		this.renderedSmallKana = this.settings.smallKana;
 		this.index = new VocabIndex(this.app, () => this.settings.vocabFolder);
 		this.index.onChange(() => this.refreshEditors());
 
@@ -34,6 +37,8 @@ export default class LexiconLinkerPlugin extends Plugin {
 		}, this.views);
 		this.highlightPlugin = hl.plugin;
 		this.registerEditorExtension(hl.extension);
+		this.registerEditorExtension(smallKanaExtension(() => this.settings));
+		this.registerMarkdownPostProcessor((el) => markSmallKana(el, this.settings.smallKana));
 		this.registerHoverLinkSource(HOVER_SOURCE, { display: "Lexicon Linker", defaultMod: false });
 
 		this.addCommand({
@@ -153,6 +158,12 @@ export default class LexiconLinkerPlugin extends Plugin {
 
 	refreshEditors() {
 		for (const v of this.views) v.view.dispatch({ effects: refreshEffect.of(null) });
+		if (this.settings.smallKana !== this.renderedSmallKana) {
+			this.renderedSmallKana = this.settings.smallKana;
+			for (const leaf of this.app.workspace.getLeavesOfType("markdown")) {
+				if (leaf.view instanceof MarkdownView) leaf.view.previewMode.rerender(true);
+			}
+		}
 	}
 
 	isExcludedPath(path: string): boolean {

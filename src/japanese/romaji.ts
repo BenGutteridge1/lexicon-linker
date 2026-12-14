@@ -2,6 +2,7 @@ import {
 	SYLLABLES, KATAKANA_OVERRIDES, isVowel, hiraganaToKatakana, katakanaLongVowels,
 } from "./kana";
 import { BUILTIN_LOANWORDS } from "./loanwords";
+import { ENGLISH_WORDS, GuardWord, leaveAsEnglish } from "../english";
 
 export type KanaTarget = "hiragana" | "katakana" | "auto";
 
@@ -141,6 +142,23 @@ function expandMacronsKatakana(w: string): string {
  * Returns null if any part is not valid romaji.
  * In katakana mode, a few spellings (ti, di, tu, du, wo) follow loanword use.
  */
+const L_CHUNK = /^l(?:ya|yu|yo|tsu|tu|wa|ka|ke|a|i|u|e|o)/;
+function smallLAllowed(w: string, i: number): boolean {
+	const m = L_CHUNK.exec(w.slice(i));
+	if (!m) return false;
+	const chunk = m[0];
+	if (i === 0) return chunk.length === w.length;
+	const before = w.slice(0, i);
+	if (/^l(?:tsu|tu)$/.test(chunk)) return /[aiueo]$/.test(before);
+	if (/^ly/.test(chunk)) return /[^aeou]i$/.test(before);
+	if (chunk === "lwa") return /[kg]u$/.test(before);
+	if (/^l[ka]/.test(chunk) && chunk.length === 3) return /[aiueo]$/.test(before);
+	if (/^l[aieo]$/.test(chunk) && /(?:fu|vu|tsu|ku|gu)$/.test(before)) return true;
+	if (/^l[iu]$/.test(chunk) && /[td]e$/.test(before)) return true;
+	if (chunk === "le" && /(?:shi|chi|ji)$/.test(before)) return true;
+	return false;
+}
+
 export function wordToKana(word: string, katakanaMode: boolean): string | null {
 	const w = word.toLowerCase().replace(/’/g, "'");
 	let out = "";
@@ -176,6 +194,9 @@ export function wordToKana(word: string, katakanaMode: boolean): string | null {
 			out += "っ"; i++; continue;
 		}
 		if (c === "t" && next === "c" && w[i + 2] === "h") { out += "っ"; i++; continue; }
+		// IME small kana with l: only where an IME user would type them (kilya, fula, teli,
+		// shile), or a small kana on its own (la, ltsu). Otherwise "like" would be ぃけ.
+		if (c === "l" && !smallLAllowed(w, i)) return null;
 		let matched = false;
 		for (let len = 4; len >= 1; len--) {
 			const chunk = w.substring(i, i + len);
@@ -339,6 +360,21 @@ const PUNCT: Record<string, string> = {
 };
 
 /** Convert romaji text (which may contain markdown and non-romaji words) to kana. */
+// Common Japanese words that are also English words; they count as Japanese when the
+// context is unclear (eki made, kite kudasai, kore to sore).
+const JA_COMMON = new Set(`
+a i e o wa ga no ni de to mo ka ne yo na da he wo ya made kara are sore kore ore kite tame dame take sake mine
+home name same hate mate do go so me hi ii ie ue man pan ten hen son ban kin bin fun nan hon ken sen
+mama papa
+`.split(/\s+/).filter(Boolean));
+
+function isJapaneseWord(lower: string, opts: RomajiOptions): boolean {
+	if (JA_COMMON.has(lower)) return true;
+	const key = katakanaKey(lower);
+	if (!key) return false;
+	return variants(key).some((v) => BUILTIN_LOANWORDS.has(v) || !!opts.extraKatakana?.has(v));
+}
+
 export function convertRomaji(text: string, opts: RomajiOptions): ConversionResult {
 	const tokens = tokenize(text);
 	const skipped: string[] = [];
@@ -349,6 +385,21 @@ export function convertRomaji(text: string, opts: RomajiOptions): ConversionResu
 	const converted: (string | null)[] = tokens.map(() => null);
 
 	const sentenceBreak = (s: string) => /[.!?。！？\n]/.test(s);
+
+	// Leave English alone when a selection mixes languages ("I want some" stays as it is)
+	const guard: GuardWord[] = wordIdx.map((ti, k) => {
+		const raw = tokens[ti].text;
+		const lower = raw.toLowerCase();
+		const between = k > 0 ? tokens.slice(wordIdx[k - 1] + 1, ti).map((t) => t.text).join("") : "";
+		return {
+			valid: convertWord(raw, { after: "" }, opts.target === "katakana", opts, []) !== null,
+			english: ENGLISH_WORDS.has(lower),
+			native: isJapaneseWord(lower, opts),
+			forceEnglish: raw === "I",
+			breakBefore: /[.!?。！？\n:：]/.test(between),
+		};
+	});
+	const english = leaveAsEnglish(guard);
 
 	for (let k = 0; k < wordIdx.length; k++) {
 		const ti = wordIdx[k];
@@ -368,6 +419,10 @@ export function convertRomaji(text: string, opts: RomajiOptions): ConversionResu
 			if (!sentenceBreak(between)) next = tokens[wordIdx[k + 1]].text.toLowerCase();
 		}
 		const ctx: WordCtx = { prev, next, after };
+		if (english[k]) {
+			skipped.push(raw);
+			continue;
+		}
 
 		let katakana = opts.target === "katakana";
 		if (opts.target === "auto") katakana = looksKatakana(raw, opts);

@@ -8,6 +8,7 @@
 import {
 	Syl, compose, decompose, boundary, VOWEL_R, ONSET_R, FINAL_R, O, I_VOWEL, isDoubleCoda,
 } from "./hangul";
+import { ENGLISH_WORDS, leaveAsEnglish } from "../english";
 import { BUILTIN_KOREAN } from "./lexicon";
 
 interface BoundEntry { jong: number; cho: number; iOnly: boolean | null; pen: number; }
@@ -242,23 +243,54 @@ function convertPart(part: string, spellFinal: boolean, lex: (s: string) => bool
 	return { best: sorted[0][0], alts: sorted.slice(1, 3).filter(([, s]) => s > sorted[0][1] - 0.5).map(([w]) => w) };
 }
 
+const ENGLISH_END = /(?:[dbgjzfvrx]|[^ns]s|sh|th|ck|y)$/;
+const KOREAN_LOOK = /eo|eu|ae|oe|ui|yeo|ya|yu|wa|wo|kk|tt|pp|jj|ng[aeiou]|-|(?:yo|seyo|haeyo|nida|neun|eul|reul|ida)$/;
+
 export function convertRomaja(text: string, opts: RomajaOptions = {}): RomajaResult {
 	const lex = (s: string) => BUILTIN_KOREAN.has(s) || !!opts.extraWords?.has(s);
 	const skipped: string[] = [];
 	const notes: string[] = [];
 	const mr = text.replace(/\b(ch|[ptk])['’](?=[aeiouwyŏŭ])/gi, "$1").replace(/w[ŏǒ]/g, "wo").replace(/[ŏǒ]/g, "eo").replace(/[ŎǑ]/g, "Eo").replace(/[ŭǔ]/g, "eu").replace(/[ŬǓ]/g, "Eu");
-	const out = mr.replace(/[A-Za-z]+(?:['’\-.][A-Za-z]+)*/g, (word) => {
+	const WORD = /[A-Za-z]+(?:['’\-.][A-Za-z]+)*/g;
+	const found = [...mr.matchAll(WORD)].map((m) => {
+		const word = m[0];
 		const parts = word.toLowerCase().replace(/shi/g, "si").split(/['’\-.]/);
-		let res = "";
+		let res: string | null = "";
 		const alts: string[] = [];
 		for (let i = 0; i < parts.length; i++) {
 			const r = convertPart(parts[i], i < parts.length - 1, lex);
-			if (!r) { skipped.push(word); return word; }
+			if (!r) { res = null; break; }
 			res += r.best;
 			alts.push(...r.alts);
 		}
-		if (alts.length && parts.length === 1) notes.push(`${res} (or ${alts.join(", ")})`);
-		return res;
+		return { word, index: m.index, res, alts, parts: parts.length };
 	});
+	// Leave English alone when a selection mixes languages ("I want some" stays as it is)
+	const english = leaveAsEnglish(found.map((f, k) => ({
+		valid: f.res !== null,
+		english: ENGLISH_WORDS.has(f.word.toLowerCase()),
+		native: f.res !== null && lex(f.res),
+		forceEnglish: f.word === "I",
+		// Revised Romanization accepts many English spellings, so an unknown word only
+		// counts as Korean when it looks Korean, and as English when it ends in a way
+		// RR words never do (tired, cars)
+		weight: f.res !== null && (lex(f.res) || KOREAN_LOOK.test(f.word.toLowerCase())) ? 1
+			: ENGLISH_END.test(f.word.toLowerCase()) ? -0.5 : 0.3,
+		breakBefore: k > 0 && /[.!?\n:]/.test(mr.slice(found[k - 1].index + found[k - 1].word.length, f.index)),
+	})));
+	let out = "";
+	let last = 0;
+	found.forEach((f, k) => {
+		out += mr.slice(last, f.index);
+		last = f.index + f.word.length;
+		if (f.res === null || english[k]) {
+			skipped.push(f.word);
+			out += f.word;
+			return;
+		}
+		if (f.alts.length && f.parts === 1) notes.push(`${f.res} (or ${f.alts.join(", ")})`);
+		out += f.res;
+	});
+	out += mr.slice(last);
 	return { text: out, skipped, notes };
 }

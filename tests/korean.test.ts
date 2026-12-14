@@ -42,3 +42,17 @@ test("vocabulary words help", () => {
 	const extra = new Set(["고양이"]);
 	assert.equal(convertRomaja("goyangi", { extraWords: extra }).text, "고양이");
 });
+
+test("English in a mixed selection is left alone", () => {
+	const cases: [string, string][] = [
+		["I want some kimchi", "I want some 김치"],
+		["jeoneun haksaeng-ieyo but i am tired", "저는 학생이에요 but i am tired"],
+		["go home", "go home"],
+		["Korean: annyeonghaseyo", "Korean: 안녕하세요"],
+		["man won", "만 원"],
+		["na-do gayo", "나도 가요"],
+		["bab meogeoyo", "밥 먹어요"],
+	];
+	const bad = cases.filter(([r, w]) => convertRomaja(r).text !== w).map(([r, w]) => `${r} → ${convertRomaja(r).text} (want ${w})`);
+	assert.deepEqual(bad, []);
+});

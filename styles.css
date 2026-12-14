@@ -91,3 +91,13 @@
 .lexicon-linker-btn-spacer {
 	width: 24px;
 }
+
+/* Small kana (ゃ ゅ ょ っ ァ …), when the "Small kana" setting is on. Smaller ones
+   stay on the baseline, where small kana sit in horizontal text. */
+.lexicon-linker-small-kana {
+	color: var(--text-accent);
+}
+
+.lexicon-linker-small-kana.is-smaller {
+	font-size: 0.78em;
+}

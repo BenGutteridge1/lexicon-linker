@@ -121,3 +121,22 @@ test("katakana small vowels and particles", () => {
 	assert.equal(a("disuku"), "ディスク");
 	assert.equal(a("hanadi"), "はなぢ");
 });
+
+test("English in a mixed selection is left alone", () => {
+	const cases: [string, string][] = [
+		["I want some sushi", "I want some すし"],
+		["I made sushi", "I made すし"],
+		["take some time", "take some time"],
+		["Japanese: kore wa hon desu", "Japanese: これはほんです"],
+		["watashi wa gakusei desu. I am a student.", "わたしはがくせいです。I am a student."],
+		["eki made ikimasu", "えきまでいきます"],
+		["kite kudasai", "きてください"],
+		["kore to sore", "これとそれ"],
+		["kare wa hero desu", "かれはへろです"],
+		["some", "そめ"], // a word selected on its own is always converted
+	];
+	const bad = cases.filter(([r, w]) => h(r) !== w).map(([r, w]) => `${r} → ${h(r)} (want ${w})`);
+	assert.deepEqual(bad, []);
+	for (const w of ["like", "line", "lake", "tile", "rule"]) assert.equal(h(w), w);
+	for (const [r, w] of [["kilya", "きゃ"], ["fula", "ふぁ"], ["teli", "てぃ"], ["shile", "しぇ"]]) assert.equal(h(r), w);
+});

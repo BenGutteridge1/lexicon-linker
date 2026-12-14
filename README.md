@@ -29,6 +29,7 @@ The converter doesn't map letters one by one. It reads each word in context:
 - **Honorifics.** `Tanaka-san` → たなかさん, `o-cha` → おちゃ.
 - Hepburn, Kunrei-shiki and IME (wāpuro) spellings all work, including small kana typed with `x` or `l` (`xtsu`, `lya`). Common words typed without the ん apostrophe come out right (`kinyoubi` → きんようび, `honya` → ほんや), and `[ ]` becomes 「」. Punctuation becomes Japanese punctuation, and the spaces between words are removed (both can be turned off). Markdown such as `**bold**` is kept.
 - Anything that isn't valid romaji (an English word, say) is left unchanged, and a notice tells you which words were skipped.
+- **English mixed in stays English.** Many English words are also valid romaji ("some" could be そめ). When you convert a selection of several words, a common English word is converted only if the words around it in the same sentence are romaji: `I want some sushi` → I want some すし. Words common in both languages, such as `made` and `kite`, are converted unless the sentence around them is English: `eki made ikimasu` → えきまでいきます. A word you select on its own is always converted. Korean works the same way.
 
 **When it can't be sure, it says so.** A few things can't be decided from romaji alone. For those it picks the likelier reading and shows a "Check:" notice:
 
@@ -97,6 +98,10 @@ The dots are larger and more widely spaced than a normal dotted underline. They'
 - Restore dismissed suggestions (per note there's also a command).
 - Japanese: punctuation, spaces, ー for long vowels in katakana, learning, and the katakana / always-hiragana word lists.
 
+
+### Small kana
+
+Some fonts draw small kana (ゃ ゅ ょ っ ァ ィ …) only a little smaller than full-size ones. Under **Settings → Lexicon Linker → Small kana**, you can show them in your accent colour, or in your accent colour and smaller. This works in the editor and in reading view.
 ## Limitations
 
 - **No highlights in Reading view.** They appear in Live Preview and Source mode, where you write. In Live Preview, Obsidian draws inline HTML such as `<u>word</u>` as one block, so plugins can't mark words inside it until you put the cursor there.
